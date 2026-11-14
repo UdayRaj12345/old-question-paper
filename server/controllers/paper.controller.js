@@ -29,29 +29,48 @@ exports.getPapers = async (req, res, next) => {
     const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
     const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 10));
     const offset = (page - 1) * limit;
-    const where = ["p.status = 'Approved'"];
-    const values = [];
-    if (req.query.search) {
-      where.push('(p.title LIKE ? OR p.description LIKE ? OR p.subjectCode LIKE ?)');
-      const term = `%${String(req.query.search).slice(0, 100)}%`;
-      values.push(term, term, term);
-    }
-    if (req.query.semester && Number.isInteger(Number(req.query.semester))) {
-      where.push('p.semester = ?'); values.push(Number(req.query.semester));
-    }
-    if (req.query.course && Number.isInteger(Number(req.query.course))) {
-      where.push('p.course = ?'); values.push(Number(req.query.course));
-    }
-    const clause = `WHERE ${where.join(' AND ')}`;
+   const where = [];
+const values = [];
+
+// Own papers → all statuses; public list → only Approved
+const uploadedBy = Number(req.query.uploadedBy);
+if (Number.isInteger(uploadedBy) && uploadedBy > 0) {
+  where.push('p.uploadedBy = ?');
+  values.push(uploadedBy);
+} else {
+  where.push("p.status = 'Approved'");
+}
+
+if (req.query.search) {
+  where.push('(p.title LIKE ? OR p.description LIKE ? OR p.subjectCode LIKE ?)');
+  const term = `%${String(req.query.search).slice(0, 100)}%`;
+  values.push(term, term, term);
+}
+if (req.query.semester && Number.isInteger(Number(req.query.semester))) {
+  where.push('p.semester = ?');
+  values.push(Number(req.query.semester));
+}
+if (req.query.course && Number.isInteger(Number(req.query.course))) {
+  where.push('p.course = ?');
+  values.push(Number(req.query.course));
+}
+const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
     const [countRows] = await db.execute(`SELECT COUNT(*) AS total FROM papers p ${clause}`, values);
     const orderMap = { newest: 'p.createdAt DESC', downloads: 'p.downloads DESC', views: 'p.views DESC', title: 'p.title ASC' };
     const order = orderMap[req.query.sort] || orderMap.newest;
-    const [rows] = await db.execute(
-      `SELECT p.*, s.name AS subjectName, s.code AS subjectCodeName, c.name AS courseName, u.name AS uploaderName
-       FROM papers p LEFT JOIN subjects s ON s.id=p.subject LEFT JOIN courses c ON c.id=p.course
-       LEFT JOIN users u ON u.id=p.uploadedBy ${clause} ORDER BY ${order} LIMIT ? OFFSET ?`,
-      [...values, limit, offset]
-    );
+   const [rows] = await db.execute(
+  `SELECT p.*, s.name AS subjectName, s.code AS subjectCodeName, c.name AS courseName,
+          un.name AS universityName, u.name AS uploaderName
+   FROM papers p
+   LEFT JOIN subjects s ON s.id = p.subject
+   LEFT JOIN courses c ON c.id = p.course
+   LEFT JOIN universities un ON un.id = p.university
+   LEFT JOIN users u ON u.id = p.uploadedBy
+   ${clause}
+   ORDER BY ${order}
+   LIMIT ${limit} OFFSET ${offset}`,
+  values
+);
     const total = Number(countRows[0]?.total || 0);
     res.status(200).json({ success: true, count: rows.length, total, pagination: { page, limit, pages: Math.ceil(total / limit) }, data: rows });
   } catch (err) { next(err); }
@@ -214,13 +233,11 @@ exports.createPaper = async (req, res, next) => {
     const status = approved ? 'Approved' : 'Pending';
 
     const result = await new Promise((resolve, reject) => {
-      const uploadStream = cloudinary.uploader.upload_stream(
-        {
-          folder: 'college_papers',
-          resource_type: 'raw',
-          type: 'upload',
-          access_mode: 'public'
-        },
+     const uploadStream = cloudinary.uploader.upload_stream(
+  {
+    folder: 'college_papers',
+    resource_type: 'raw'
+  },
         (error, uploadResult) => {
           if (error) {
             console.error('Cloudinary upload failed:', {

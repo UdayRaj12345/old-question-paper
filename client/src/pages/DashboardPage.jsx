@@ -29,8 +29,8 @@ const DashboardPage = () => {
     } else if (user) {
       setFormData({
         name: user.name || '',
-        collegeName: user.college?.name || '',
-        courseName: user.course?.name || '',
+        collegeName: user.college?.name || user.college || '',
+        courseName: user.course?.name || user.course || '',
         branch: user.branch || '',
         semester: user.semester || ''
       })
@@ -38,7 +38,10 @@ const DashboardPage = () => {
       const fetchPapers = async () => {
         setLoadingPapers(true)
         try {
-          const res = await api.get(`/papers?uploadedBy=${user._id}&sort=-createdAt`)
+          const userId = user.id ?? user._id
+const res = await api.get(`/papers`, {
+  params: { uploadedBy: userId, sort: 'newest', limit: 50 }
+})
           if (res.data && res.data.success) {
             setUserPapers(res.data.data)
           }
@@ -306,7 +309,7 @@ const DashboardPage = () => {
                     <div className="p-8 text-center text-gray-500">You haven't uploaded any papers yet.</div>
                   ) : (
                     userPapers.map((paper) => (
-                      <div key={paper._id} className="px-6 py-4 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
+                      <div key={paper.id ?? paper._id} className="px-6 py-4 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
                         <div>
                           <h4 className="font-semibold text-gray-900 dark:text-white">{paper.title}</h4>
                           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Uploaded on {new Date(paper.createdAt).toLocaleDateString()}</p>

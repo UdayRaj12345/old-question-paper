@@ -7,11 +7,14 @@ const displayName = (value) => (typeof value === 'object' ? value?.name : value)
 
 const normalisePaper = (paper) => ({
   ...paper,
-  id: paper._id,
-  university: displayName(paper.university),
-  course: displayName(paper.course),
-  subject: displayName(paper.subject),
-  subjectCode: paper.subjectCode || paper.subject?.code || 'N/A',
+  id: paper.id ?? paper._id,
+  university: paper.universityName || displayName(paper.university),
+  course: paper.courseName || displayName(paper.course),
+  subject: paper.subjectName || displayName(paper.subject),
+  subjectCode: paper.subjectCodeName || paper.subjectCode || paper.subject?.code || 'N/A',
+  rating: paper.averageRating ?? paper.rating ?? 0,
+  downloads: paper.downloads ?? 0,
+  views: paper.views ?? 0,
 })
 
 const SearchPage = () => {

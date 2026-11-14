@@ -90,13 +90,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/notes', noteRoutes);
 app.use('/api/academic', academicRoutes);
 
-// Temporary test endpoint
-app.get('/api/papers-test', (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: 'Papers test route is working',
-  });
-});
+
 
 // Health check
 app.get('/api/health', (req, res) => {

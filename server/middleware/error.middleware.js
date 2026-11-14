@@ -6,50 +6,42 @@ class ErrorResponse extends Error {
 }
 
 const errorHandler = (err, req, res, next) => {
-  let error = { ...err };
-  error.message = err.message;
+  let statusCode = err.statusCode || 500;
+  let message = err.message || 'Server Error';
 
-  // Log to console for dev
   console.error(err);
 
-  // Mongoose bad ObjectId
-  if (err.name === 'CastError') {
-    const message = `Resource not found with id of ${err.value}`;
-    error = new ErrorResponse(message, 404);
+  // MySQL duplicate key
+  if (err.code === 'ER_DUP_ENTRY') {
+    statusCode = 400;
+    message = 'Duplicate value entered';
   }
 
-  // Mongoose duplicate key
-  if (err.code === 11000) {
-    const message = 'Duplicate field value entered';
-    error = new ErrorResponse(message, 400);
+  // MySQL bad data / constraint
+  if (err.code === 'ER_TRUNCATED_WRONG_VALUE' || err.code === 'ER_DATA_TOO_LONG') {
+    statusCode = 400;
+    message = 'Invalid data provided';
   }
 
-  // Mongoose validation error
-  if (err.name === 'ValidationError') {
-    const message = Object.values(err.errors).map(val => val.message);
-    error = new ErrorResponse(message, 400);
-  }
-
-  // Multer Error
+  // Multer
   if (err.name === 'MulterError') {
-    const message = err.message;
-    error = new ErrorResponse(message, 400);
+    statusCode = 400;
+    message = err.message;
   }
 
-  res.status(error.statusCode || 500).json({
+  res.status(statusCode).json({
     success: false,
-    message: error.message || 'Server Error',
-    errors: err.errors || null
+    message,
+    errors: err.errors || null,
   });
 };
 
 const notFound = (req, res, next) => {
-  const error = new ErrorResponse(`Not Found - ${req.originalUrl}`, 404);
-  next(error);
+  next(new ErrorResponse(`Not Found - ${req.originalUrl}`, 404));
 };
 
 module.exports = {
   errorHandler,
   notFound,
-  ErrorResponse
+  ErrorResponse,
 };

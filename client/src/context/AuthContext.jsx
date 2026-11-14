@@ -9,17 +9,17 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
 
-  // Fetch the current user on mount
   const checkAuth = async () => {
     try {
       const res = await api.get('/auth/profile')
-      if (res.data && res.data.success) {
+      if (res.data?.success) {
         setUser(res.data.data)
       } else {
         setUser(null)
       }
-    } catch (err) {
+    } catch {
       setUser(null)
+      localStorage.removeItem('token')
     } finally {
       setLoading(false)
     }
@@ -31,12 +31,18 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     const res = await api.post('/auth/login', { email, password })
+    if (res.data?.token) {
+      localStorage.setItem('token', res.data.token)
+    }
     setUser(res.data.data)
     return res
   }
-  
+
   const register = async (formData) => {
     const res = await api.post('/auth/register', formData)
+    if (res.data?.token) {
+      localStorage.setItem('token', res.data.token)
+    }
     setUser(res.data.data)
     return res
   }
@@ -48,7 +54,12 @@ export const AuthProvider = ({ children }) => {
   }
 
   const logout = async () => {
-    await api.post('/auth/logout')
+    try {
+      await api.post('/auth/logout')
+    } catch {
+      // ignore
+    }
+    localStorage.removeItem('token')
     setUser(null)
   }
 

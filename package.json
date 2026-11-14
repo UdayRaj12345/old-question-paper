@@ -1,8 +1,11 @@
 {
-  "dependencies": {
-    "cloudinary": "^2.11.0",
-    "cors": "^2.8.6",
-    "multer": "^2.4.0",
-    "streamifier": "^0.1.1"
+  "name": "paperhub",
+  "private": true,
+  "version": "1.0.0",
+  "description": "PaperHub - College previous year question papers portal",
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "install:all": "npm --prefix server ci && npm --prefix client ci"
   }
 }

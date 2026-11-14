@@ -16,15 +16,17 @@ const PaperDetailsPage = () => {
     const loadPaper = async () => {
       try {
         const response = await getPaper(id)
-        setPaper({
-          ...response,
-          university: displayName(response.university),
-          course: displayName(response.course),
-          subject: displayName(response.subject),
-          subjectCode: response.subjectCode || response.subject?.code || 'N/A',
-          uploadedBy: displayName(response.uploadedBy),
-          tags: [response.examType, response.branch, response.language].filter(Boolean),
-        })
+       setPaper({
+  ...response,
+  id: response.id ?? response._id,
+  university: response.universityName || displayName(response.university),
+  course: response.courseName || displayName(response.course),
+  subject: response.subjectName || displayName(response.subject),
+  subjectCode: response.subjectCodeName || response.subjectCode || response.subject?.code || 'N/A',
+  uploadedBy: response.uploaderName || displayName(response.uploadedBy),
+  rating: response.averageRating ?? response.rating ?? 0,
+  tags: [response.examType, response.branch, response.language].filter(Boolean),
+})
       } catch (error) {
         setLoadError(error.response?.data?.message || 'Paper could not be loaded from the API.')
       }
@@ -33,24 +35,28 @@ const PaperDetailsPage = () => {
   }, [id])
 
   const handleDownload = async () => {
-    if (!paper?._id) {
-      toast.error('PDF not found')
-      return
-    }
+   const paperId = paper?.id ?? paper?._id
+if (!paperId) {
+  toast.error('PDF not found')
+  return
+}
 
-    const apiBaseUrl = getApiBaseUrl()
-    const downloadUrl = `${apiBaseUrl}/papers/${paper._id}/download`
+const apiBaseUrl = getApiBaseUrl()
+const downloadUrl = `${apiBaseUrl}/papers/${paperId}/download`
     const downloadFileName = (paper.originalFileName || `${paper.title || 'Paper'}.pdf`).toLowerCase().endsWith('.pdf')
       ? (paper.originalFileName || `${paper.title || 'Paper'}.pdf`)
       : `${paper.originalFileName || `${paper.title || 'Paper'}`}.pdf`
 
     try {
-      const response = await fetch(downloadUrl, {
-        method: 'GET',
-        headers: {
-          Accept: 'application/pdf',
-        },
-      })
+      const token = localStorage.getItem('token')
+const response = await fetch(downloadUrl, {
+  method: 'GET',
+  headers: {
+    Accept: 'application/pdf',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  },
+  credentials: 'include',
+})
 
       if (!response.ok) {
         throw new Error(`Download failed with status ${response.status}`)
