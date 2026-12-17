@@ -5,12 +5,25 @@ let pool;
 
 const connectDB = async () => {
   try {
+    const host = process.env.DB_HOST || process.env.MYSQLHOST || 'localhost';
+    const port = Number(process.env.DB_PORT || process.env.MYSQLPORT || 3306);
+    const database = process.env.DB_NAME || process.env.MYSQLDATABASE || 'paperhub';
+    const user = process.env.DB_USER || process.env.MYSQLUSER || 'paperhub_user';
+    const password = process.env.DB_PASSWORD || process.env.MYSQLPASSWORD;
+
+    if (!password) {
+      throw new Error('Database password is not configured');
+    }
+
     pool = mysql.createPool({
-      host: process.env.DB_HOST || 'localhost',
-      port: Number(process.env.DB_PORT || 3306),
-      database: process.env.DB_NAME || 'paperhub',
-      user: process.env.DB_USER || 'paperhub_user',
-      password: process.env.DB_PASSWORD,
+      host,
+      port,
+      database,
+      user,
+      password,
+      ssl: process.env.DB_SSL === 'true'
+        ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' }
+        : undefined,
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0
