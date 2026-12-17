@@ -163,19 +163,25 @@ exports.createPaper = async (req, res, next) => {
       });
     }
 
-    const universityName = (req.body.universityName || '').trim();
+    const universityName = 'Era University';
     const courseName = (req.body.courseName || '').trim();
     const subjectName = (req.body.subjectName || '').trim();
     const subjectCode = (req.body.subjectCode || '').trim();
     const semester = Number(req.body.semester);
     const examType = (req.body.examType || '').trim();
 
-    if (!universityName || !courseName || !subjectName ||
-        !subjectCode || !Number.isInteger(semester) ||
-        semester < 1 || semester > 8 || !examType) {
+    if (
+      !courseName ||
+      !subjectName ||
+      !subjectCode ||
+      !Number.isInteger(semester) ||
+      semester < 1 ||
+      semester > 8 ||
+      !examType
+    ) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide a university, course, subject, valid semester, and exam type.'
+        message: 'Please provide course, subject, subject code, valid semester, and exam type.'
       });
     }
 
@@ -187,41 +193,73 @@ exports.createPaper = async (req, res, next) => {
     );
 
     if (!universities.length) {
-      return res.status(400).json({
+      return res.status(500).json({
         success: false,
-        message: 'Selected university was not found. Refresh the page and try again.'
+        message: 'Era University is not configured in the database.'
       });
     }
 
+    // Find or create course
     const [courses] = await db.execute(
-      'SELECT id FROM courses WHERE name = ? AND isActive = 1 LIMIT 1',
+      'SELECT id, isActive FROM courses WHERE name = ? ORDER BY isActive DESC, id ASC LIMIT 1',
       [courseName]
     );
 
-    if (!courses.length) {
-      return res.status(400).json({
-        success: false,
-        message: 'Selected course was not found. Refresh the page and try again.'
-      });
+    let courseId;
+
+    if (courses.length) {
+      courseId = courses[0].id;
+
+      if (!courses[0].isActive) {
+        await db.execute(
+          'UPDATE courses SET isActive = 1 WHERE id = ?',
+          [courseId]
+        );
+      }
+    } else {
+      const [courseResult] = await db.execute(
+        'INSERT INTO courses (name, department, isActive) VALUES (?, NULL, 1)',
+        [courseName]
+      );
+      courseId = courseResult.insertId;
     }
 
-    // Semester match nahi kiya jata: user koi bhi semester chun sakta hai.
+    // Find or create subject
     const [subjects] = await db.execute(
-      `SELECT id, code, course
-       FROM subjects
-       WHERE name = ? AND code = ? AND course = ? AND isActive = 1
-       LIMIT 1`,
-      [subjectName, subjectCode, courses[0].id]
+      'SELECT id, name, code, course, isActive FROM subjects WHERE code = ? AND course = ? LIMIT 1',
+      [subjectCode, courseId]
     );
 
-    if (!subjects.length) {
-      return res.status(400).json({
-        success: false,
-        message: 'The selected subject does not match the selected course. Please reselect the subject.'
-      });
-    }
+    let subject;
 
-    const subject = subjects[0];
+    if (subjects.length) {
+      subject = subjects[0];
+
+      if (subject.name.trim().toLowerCase() !== subjectName.toLowerCase()) {
+        return res.status(409).json({
+          success: false,
+          message: 'This subject code is already registered with a different subject name for this course.'
+        });
+      }
+
+      if (!subject.isActive) {
+        await db.execute(
+          'UPDATE subjects SET isActive = 1 WHERE id = ?',
+          [subject.id]
+        );
+      }
+    } else {
+      const [subjectResult] = await db.execute(
+        'INSERT INTO subjects (name, code, course, semester, isActive) VALUES (?, ?, ?, ?, 1)',
+        [subjectName, subjectCode, courseId, semester]
+      );
+
+      subject = {
+        id: subjectResult.insertId,
+        code: subjectCode,
+        course: courseId
+      };
+    }
 
     const nowYear = new Date().getFullYear();
     const academicYear = `${nowYear}-${nowYear + 1}`;
@@ -267,7 +305,7 @@ exports.createPaper = async (req, res, next) => {
       title,
       description: null,
       university: universities[0].id,
-      course: courses[0].id,
+      course: courseId,
       subject: subject.id,
       subjectCode: subject.code,
       semester,

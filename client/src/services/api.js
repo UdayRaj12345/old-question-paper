@@ -1,5 +1,22 @@
 import axios from 'axios'
 
+export const getStoredToken = () =>
+  localStorage.getItem('token') || sessionStorage.getItem('token')
+
+export const setStoredToken = (token, remember = true) => {
+  localStorage.removeItem('token')
+  sessionStorage.removeItem('token')
+  if (token) {
+    if (remember) localStorage.setItem('token', token)
+    else sessionStorage.setItem('token', token)
+  }
+}
+
+export const clearStoredToken = () => {
+  localStorage.removeItem('token')
+  sessionStorage.removeItem('token')
+}
+
 export const getApiBaseUrl = () => {
   const configuredUrl = import.meta.env.VITE_API_URL?.trim()
   if (configuredUrl) return configuredUrl.replace(/\/$/, '')
@@ -14,7 +31,7 @@ const api = axios.create({
 
 // Attach token from localStorage if present
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token')
+  const token = getStoredToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -25,7 +42,7 @@ api.interceptors.response.use(
   (res) => res,
   (err) => {
     if (err.response?.status === 401) {
-      localStorage.removeItem('token')
+      clearStoredToken()
     }
     return Promise.reject(err)
   }

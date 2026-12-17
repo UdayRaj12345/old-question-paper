@@ -3,6 +3,8 @@ import { Download, Bookmark, Share2, AlertTriangle, Star, Eye, Calendar, User, M
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { getPaper, getApiBaseUrl } from '../services/api'
+import api from '../services/api'
+import { useAuth } from '../context/useAuth'
 
 const displayName = (value) => (typeof value === 'object' ? value?.name : value) || 'Not specified'
 
@@ -11,6 +13,10 @@ const PaperDetailsPage = () => {
   const [paper, setPaper] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [isBookmarked, setIsBookmarked] = useState(false)
+  const [comments, setComments] = useState([])
+  const [commentText, setCommentText] = useState('')
+  const [commentLoading, setCommentLoading] = useState(false)
+  const { user } = useAuth()
 
   useEffect(() => {
     const loadPaper = async () => {
@@ -33,6 +39,36 @@ const PaperDetailsPage = () => {
     }
     loadPaper()
   }, [id])
+
+  useEffect(() => {
+    if (!id) return
+    const loadComments = async () => {
+      try {
+        const response = await api.get(`/comments/${id}`)
+        setComments(response.data.data || [])
+      } catch {
+        setComments([])
+      }
+    }
+    loadComments()
+  }, [id])
+
+  useEffect(() => {
+    if (!user) {
+      setIsBookmarked(false)
+      return
+    }
+    const loadBookmark = async () => {
+      try {
+        const response = await api.get('/bookmarks')
+        const paperId = String(id)
+        setIsBookmarked((response.data.data || []).some((item) => String(item.paperId ?? item.paper?.id ?? item.paper) === paperId))
+      } catch {
+        setIsBookmarked(false)
+      }
+    }
+    loadBookmark()
+  }, [id, user])
 
   const handleDownload = async () => {
    const paperId = paper?.id ?? paper?._id
@@ -80,9 +116,74 @@ const response = await fetch(downloadUrl, {
     }
   }
 
-  const handleBookmark = () => {
-    setIsBookmarked(!isBookmarked)
-    toast.success(isBookmarked ? 'Removed from bookmarks' : 'Added to bookmarks!')
+  const handleBookmark = async () => {
+    if (!user) {
+      toast.error('Please login to bookmark papers')
+      return
+    }
+    try {
+      if (isBookmarked) {
+        await api.delete(`/bookmarks/${id}`)
+        setIsBookmarked(false)
+        toast.success('Removed from bookmarks')
+      } else {
+        await api.post(`/bookmarks/${id}`)
+        setIsBookmarked(true)
+        toast.success('Added to bookmarks')
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not update bookmark')
+    }
+  }
+
+  const handleShare = async () => {
+    const shareData = { title: paper.title, url: window.location.href }
+    try {
+      if (navigator.share) await navigator.share(shareData)
+      else {
+        await navigator.clipboard.writeText(window.location.href)
+        toast.success('Link copied!')
+      }
+    } catch (error) {
+      if (error?.name !== 'AbortError') toast.error('Could not share this paper')
+    }
+  }
+
+  const handleComment = async (event) => {
+    event.preventDefault()
+    if (!user) {
+      toast.error('Please login to comment')
+      return
+    }
+    const text = commentText.trim()
+    if (!text) return
+    setCommentLoading(true)
+    try {
+      const response = await api.post(`/comments/${id}`, { text })
+      setComments((current) => [response.data.data, ...current])
+      setCommentText('')
+      toast.success('Comment posted')
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not post comment')
+    } finally {
+      setCommentLoading(false)
+    }
+  }
+
+  const handleReport = async () => {
+    if (!user) {
+      toast.error('Please login to report this paper')
+      return
+    }
+    const reason = window.prompt('Reason (Wrong Paper, Duplicate Paper, Spam, Broken PDF, Other):')
+    if (!reason) return
+    const description = window.prompt('Additional details (optional):') || ''
+    try {
+      await api.post(`/reports/${id}`, { reason, description })
+      toast.success('Report submitted')
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not submit report')
+    }
   }
 
   if (loadError) return <p className="mx-auto max-w-7xl px-4 py-8 text-red-600">{loadError}</p>
@@ -123,7 +224,7 @@ const response = await fetch(downloadUrl, {
                 <button onClick={handleBookmark} className={`p-2 rounded-xl transition-colors ${isBookmarked ? 'text-primary bg-primary/10' : 'text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'}`}>
                   <Bookmark className="h-6 w-6" fill={isBookmarked ? 'currentColor' : 'none'} />
                 </button>
-                <button className="p-2 rounded-xl text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                <button onClick={handleShare} className="p-2 rounded-xl text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
                   <Share2 className="h-6 w-6" />
                 </button>
               </div>
@@ -173,38 +274,42 @@ const response = await fetch(downloadUrl, {
           {/* Comments Section */}
           <div className="bg-white dark:bg-dark-card border border-gray-200 dark:border-gray-800 rounded-3xl p-8">
             <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-6 flex items-center gap-2">
-              <MessageSquare className="h-5 w-5 text-primary" /> Comments (3)
+              <MessageSquare className="h-5 w-5 text-primary" /> Comments ({comments.length})
             </h3>
             
-            <div className="flex gap-4 mb-8">
+            <form onSubmit={handleComment} className="flex gap-4 mb-8">
               <div className="h-10 w-10 bg-primary/20 rounded-full flex items-center justify-center text-primary font-bold shrink-0">
-                U
+                {user?.name?.charAt(0).toUpperCase() || 'U'}
               </div>
               <div className="flex-1">
                 <textarea 
+                  value={commentText}
+                  onChange={(event) => setCommentText(event.target.value)}
+                  maxLength={2000}
                   placeholder="Add a comment or ask a question..." 
                   className="w-full bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-xl p-3 text-sm focus:ring-2 focus:ring-primary outline-none min-h-[100px] resize-y"
                 ></textarea>
                 <div className="mt-2 flex justify-end">
-                  <button className="bg-primary hover:bg-primary-hover text-white px-5 py-2 rounded-lg text-sm font-medium transition-colors">
-                    Post Comment
+                  <button type="submit" disabled={commentLoading || !commentText.trim()} className="bg-primary hover:bg-primary-hover text-white px-5 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50">
+                    {commentLoading ? 'Posting...' : 'Post Comment'}
                   </button>
                 </div>
               </div>
-            </div>
+            </form>
 
             <div className="space-y-6">
-              {[1, 2, 3].map(i => (
-                <div key={i} className="flex gap-4 border-b border-gray-100 dark:border-gray-800 pb-6 last:border-0 last:pb-0">
+              {comments.length === 0 && <p className="text-sm text-gray-500">No comments yet. Be the first to comment.</p>}
+              {comments.map(comment => (
+                <div key={comment.id} className="flex gap-4 border-b border-gray-100 dark:border-gray-800 pb-6 last:border-0 last:pb-0">
                   <div className="h-10 w-10 bg-gray-200 dark:bg-gray-700 rounded-full flex items-center justify-center text-gray-600 shrink-0 font-bold">
-                    S{i}
+                    {(comment.userName || 'U').charAt(0).toUpperCase()}
                   </div>
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="font-semibold text-gray-900 dark:text-white text-sm">Student {i}</span>
-                      <span className="text-xs text-gray-500">2 days ago</span>
+                      <span className="font-semibold text-gray-900 dark:text-white text-sm">{comment.userName || 'User'}</span>
+                      {comment.createdAt && <span className="text-xs text-gray-500">{new Date(comment.createdAt).toLocaleDateString()}</span>}
                     </div>
-                    <p className="text-sm text-gray-700 dark:text-gray-300">This paper was really helpful for my midterms. Are there solutions available for the long answer questions?</p>
+                    <p className="text-sm text-gray-700 dark:text-gray-300">{comment.text}</p>
                   </div>
                 </div>
               ))}
@@ -252,7 +357,7 @@ const response = await fetch(downloadUrl, {
             </div>
 
             <div className="mt-8 pt-6 border-t border-gray-200 dark:border-gray-800 text-center">
-              <button className="text-sm text-red-500 hover:text-red-600 font-medium flex items-center justify-center gap-1 w-full">
+              <button onClick={handleReport} className="text-sm text-red-500 hover:text-red-600 font-medium flex items-center justify-center gap-1 w-full">
                 <AlertTriangle className="h-4 w-4" /> Report an issue with this paper
               </button>
             </div>

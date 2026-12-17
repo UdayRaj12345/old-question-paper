@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Search, Download, ShieldCheck, ArrowRight, BookOpen, GraduationCap, Users } from 'lucide-react'
+import { Search, Download, ShieldCheck, ArrowRight } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 
@@ -13,13 +13,6 @@ const LandingPage = () => {
       navigate(`/search?q=${encodeURIComponent(searchQuery)}`)
     }
   }
-
-  const stats = [
-    { label: 'Total Papers', value: '10,000+', icon: BookOpen },
-    { label: 'Universities', value: '50+', icon: GraduationCap },
-    { label: 'Active Students', value: '25,000+', icon: Users },
-    { label: 'Downloads', value: '1M+', icon: Download },
-  ]
 
   const features = [
     {

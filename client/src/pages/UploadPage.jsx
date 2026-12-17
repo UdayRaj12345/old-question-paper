@@ -1,50 +1,11 @@
-import { useState, useCallback, useEffect } from 'react'
-import { Upload, FileText, X, CheckCircle, AlertCircle } from 'lucide-react'
-import { getUniversities, getCourses, getSubjects } from '../services/api'
+import { useState, useCallback } from 'react'
+import { Upload, CheckCircle } from 'lucide-react'
 import api from '../services/api'
 import toast from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 
 const UploadPage = () => {
-  const [universities, setUniversities] = useState([])
-  const [courses, setCourses] = useState([])
-  const [subjects, setSubjects] = useState([])
-  const [academicError, setAcademicError] = useState('')
-
-  useEffect(() => {
-    let isCurrent = true
-
-    const loadAcademicData = async () => {
-      try {
-        const [universityData, courseData, subjectData] = await Promise.all([
-          getUniversities(),
-          getCourses(),
-          getSubjects(),
-        ])
-
-        if (isCurrent) {
-          setUniversities(universityData)
-          setCourses(courseData)
-          setSubjects(subjectData)
-        }
-      } catch (error) {
-        if (isCurrent) {
-          setAcademicError(
-            error.response?.data?.message ||
-              'Could not load universities and courses.'
-          )
-        }
-      }
-    }
-
-    loadAcademicData()
-
-    return () => {
-      isCurrent = false
-    }
-  }, [])
-
   const [dragActive, setDragActive] = useState(false)
   const [selectedFile, setSelectedFile] = useState(null)
   const [uploading, setUploading] = useState(false)
@@ -70,32 +31,33 @@ const UploadPage = () => {
     }
   }, [])
 
+  const validateFile = (file) => {
+    if (!file) return false
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      toast.error('Only PDF files are allowed')
+      return false
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error('File size exceeds 20MB limit')
+      return false
+    }
+    return true
+  }
+
   const handleDrop = useCallback((e) => {
     e.preventDefault()
     e.stopPropagation()
     setDragActive(false)
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const file = e.dataTransfer.files[0]
-      if (file.type === "application/pdf") {
-        if (file.size <= 20 * 1024 * 1024) { // 20MB limit
-          setSelectedFile(file)
-        } else {
-          toast.error("File size exceeds 20MB limit")
-        }
-      } else {
-        toast.error("Only PDF files are allowed")
-      }
+      if (validateFile(file)) setSelectedFile(file)
     }
   }, [])
 
   const handleFileChange = (e) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0]
-      if (file.type === "application/pdf") {
-        setSelectedFile(file)
-      } else {
-        toast.error("Only PDF files are allowed")
-      }
+      if (validateFile(file)) setSelectedFile(file)
     }
   }
 
@@ -142,6 +104,7 @@ const UploadPage = () => {
         <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Upload Question Paper</h1>
         <p className="text-gray-500 mt-2">Contribute to the community by uploading previous year papers.</p>
       </div>
+
 
       <div className="bg-white dark:bg-dark-card border border-gray-200 dark:border-gray-800 rounded-3xl p-8 shadow-sm">
         <form onSubmit={handleUpload} className="space-y-8">
@@ -200,46 +163,43 @@ const UploadPage = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">University *</label>
-              <select name="universityName" value={formData.universityName} onChange={handleChange} required className="w-full bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-xl p-3 text-sm focus:ring-2 focus:ring-primary outline-none">
-                <option value="">Select University</option>
-                {universities.map(u => <option key={u.id} value={u.name}>{u.name}</option>)}
-              </select>
+              <input
+                type="text"
+                value="Era University"
+                readOnly
+                className="w-full bg-gray-100 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-xl p-3 text-sm outline-none"
+              />
             </div>
             
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Course *</label>
-              <select name="courseName" value={formData.courseName} onChange={handleChange} required className="w-full bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-xl p-3 text-sm focus:ring-2 focus:ring-primary outline-none">
-                <option value="">Select Course</option>
-                {courses.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
-              </select>
+              <input
+                type="text"
+                name="courseName"
+                value={formData.courseName}
+                onChange={handleChange}
+                required
+                placeholder="Enter Course Name (e.g. BCA)"
+                className="w-full bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-xl p-3 text-sm focus:ring-2 focus:ring-primary outline-none"
+              />
             </div>
 
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Subject Name *</label>
-              <select
+              <input
+                type="text"
                 name="subjectName"
                 value={formData.subjectName}
-                onChange={(e) => {
-                  const selected = subjects.find(subject => subject.name === e.target.value)
-                  setFormData(prev => ({
-                    ...prev,
-                    subjectName: e.target.value,
-                    subjectCode: selected?.code || ''
-                  }))
-                }}
+                onChange={handleChange}
                 required
+                placeholder="Enter Subject Name"
                 className="w-full bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-xl p-3 text-sm focus:ring-2 focus:ring-primary outline-none"
-              >
-                <option value="">Select Subject</option>
-                {subjects.map(subject => (
-                  <option key={subject.id} value={subject.name}>{subject.name}</option>
-                ))}
-              </select>
+              />
             </div>
 
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Subject Code</label>
-              <input type="text" name="subjectCode" value={formData.subjectCode} readOnly placeholder="Subject code auto-fills" className="w-full bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-xl p-3 text-sm focus:ring-2 focus:ring-primary outline-none" />
+              <input type="text" name="subjectCode" value={formData.subjectCode} onChange={handleChange} required placeholder="Enter Subject Code" className="w-full bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-xl p-3 text-sm focus:ring-2 focus:ring-primary outline-none" />
             </div>
 
             <div>

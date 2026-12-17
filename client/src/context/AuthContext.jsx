@@ -1,9 +1,6 @@
-import { createContext, useContext, useState, useEffect } from 'react'
-import api from '../services/api'
-
-const AuthContext = createContext()
-
-export const useAuth = () => useContext(AuthContext)
+import { useState, useEffect } from 'react'
+import api, { clearStoredToken, setStoredToken } from '../services/api'
+import { AuthContext } from './authContextValue'
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null)
@@ -19,7 +16,7 @@ export const AuthProvider = ({ children }) => {
       }
     } catch {
       setUser(null)
-      localStorage.removeItem('token')
+      clearStoredToken()
     } finally {
       setLoading(false)
     }
@@ -29,10 +26,10 @@ export const AuthProvider = ({ children }) => {
     checkAuth()
   }, [])
 
-  const login = async (email, password) => {
+  const login = async (email, password, remember = true) => {
     const res = await api.post('/auth/login', { email, password })
     if (res.data?.token) {
-      localStorage.setItem('token', res.data.token)
+      setStoredToken(res.data.token, remember)
     }
     setUser(res.data.data)
     return res
@@ -41,7 +38,7 @@ export const AuthProvider = ({ children }) => {
   const register = async (formData) => {
     const res = await api.post('/auth/register', formData)
     if (res.data?.token) {
-      localStorage.setItem('token', res.data.token)
+      setStoredToken(res.data.token, true)
     }
     setUser(res.data.data)
     return res
@@ -59,7 +56,7 @@ export const AuthProvider = ({ children }) => {
     } catch {
       // ignore
     }
-    localStorage.removeItem('token')
+    clearStoredToken()
     setUser(null)
   }
 

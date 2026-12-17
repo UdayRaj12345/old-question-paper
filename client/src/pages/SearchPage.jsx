@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
-import { Search, Filter, Download, Star, Clock, Book, ChevronDown } from 'lucide-react'
+import { Search, Filter, Download, Star, Clock, Book } from 'lucide-react'
 import { getPapers, getUniversities, getCourses } from '../services/api'
 
 const displayName = (value) => (typeof value === 'object' ? value?.name : value) || 'Not specified'
@@ -29,6 +29,7 @@ const SearchPage = () => {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
   const [isFilterOpen, setIsFilterOpen] = useState(false)
+  const [sortBy, setSortBy] = useState('relevant')
 
   // Load universities and courses from the API
   useEffect(() => {
@@ -100,6 +101,13 @@ const SearchPage = () => {
     e.preventDefault()
     setSearchParams({ q: query })
   }
+
+  const sortedPapers = [...papers].sort((a, b) => {
+    if (sortBy === 'newest') return new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+    if (sortBy === 'downloads') return (b.downloads || 0) - (a.downloads || 0)
+    if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0)
+    return 0
+  })
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col md:flex-row gap-8">
@@ -203,16 +211,17 @@ const SearchPage = () => {
           </h2>
           <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
             <span>Sort by:</span>
-            <select className="bg-transparent border-none focus:ring-0 cursor-pointer font-medium text-gray-900 dark:text-white outline-none">
-              <option>Most Relevant</option>
-              <option>Newest</option>
-              <option>Most Downloaded</option>
-              <option>Highest Rated</option>
+            <select value={sortBy} onChange={(event) => setSortBy(event.target.value)} className="bg-transparent border-none focus:ring-0 cursor-pointer font-medium text-gray-900 dark:text-white outline-none">
+              <option value="relevant">Most Relevant</option>
+              <option value="newest">Newest</option>
+              <option value="downloads">Most Downloaded</option>
+              <option value="rating">Highest Rated</option>
             </select>
           </div>
         </div>
 
         {error && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        {academicError && <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-700">{academicError}</p>}
 
         <div className="space-y-4">
           {isLoading ? (
@@ -226,7 +235,7 @@ const SearchPage = () => {
               <p className="text-gray-500">Try adjusting your filters or search query.</p>
             </div>
           ) : (
-            papers.map(paper => (
+            sortedPapers.map(paper => (
               <Link key={paper.id} to={`/paper/${paper.id}`} className="block group">
                 <div className="bg-white dark:bg-dark-card border border-gray-200 dark:border-gray-800 rounded-2xl p-6 hover:shadow-md transition-all hover:border-primary/50 relative overflow-hidden">
                   <div className="flex flex-col sm:flex-row justify-between gap-4">

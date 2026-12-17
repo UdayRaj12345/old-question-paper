@@ -37,6 +37,13 @@ npm run dev
 
 Backend default: `http://localhost:5000`. Health check: `http://localhost:5000/api/health`.
 
+### Railway MySQL connection
+
+When Railway and the backend run in the same Railway project, use the MySQL service's private variables
+(`MYSQLHOST`, `MYSQLPORT`, `MYSQLDATABASE`, `MYSQLUSER`, and `MYSQLPASSWORD`) or the corresponding `DB_*`
+variables. If you run the backend locally, enable a public TCP proxy in Railway and use its public host and
+proxy port in `DB_HOST` and `DB_PORT`. Do not use `mysql.railway.internal` outside Railway.
+
 ## 3. Configure frontend
 
 In another terminal:
