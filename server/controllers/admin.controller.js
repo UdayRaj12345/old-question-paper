@@ -25,3 +25,24 @@ exports.updatePaperStatus = async (req, res, next) => {
     return res.status(200).json({ success: true, data: rows[0] });
   } catch (err) { next(err); }
 };
+
+exports.getPendingPapers = async (req, res, next) => {
+  try {
+    const db = getDB();
+
+    const [papers] = await db.execute(
+      `SELECT *
+       FROM papers
+       WHERE status = 'Pending'
+       ORDER BY createdAt DESC`
+    );
+
+    return res.status(200).json({
+      success: true,
+      count: papers.length,
+      data: papers
+    });
+  } catch (err) {
+    next(err);
+  }
+};

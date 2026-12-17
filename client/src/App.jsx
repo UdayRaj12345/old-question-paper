@@ -13,6 +13,7 @@ const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'))
 const UploadPage = lazy(() => import('./pages/UploadPage'))
 const PaperDetailsPage = lazy(() => import('./pages/PaperDetailsPage'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'))
 const ContactPage = lazy(() => import('./pages/ContactPage'))
 const HelpPage = lazy(() => import('./pages/HelpPage'))
 const GuidelinesPage = lazy(() => import('./pages/GuidelinesPage'))
@@ -30,6 +31,25 @@ const ProtectedRoute = ({ children }) => {
   return children
 }
 
+const AdminRoute = ({ children }) => {
+  const { user, loading } = useAuth()
+  const location = useLocation()
+
+  if (loading) {
+    return <div className="py-20 text-center text-gray-500">Loading…</div>
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  }
+
+  if (user.role !== 'Admin') {
+    return <Navigate to="/dashboard" replace />
+  }
+
+  return children
+}
+
 
 function App() {
   return (
@@ -44,6 +64,7 @@ function App() {
           <Route path="reset-password/:resettoken" element={<ResetPasswordPage />} />
           <Route path="upload" element={<ProtectedRoute><UploadPage /></ProtectedRoute>} />
           <Route path="dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+          <Route path="admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
           <Route path="paper/:id" element={<PaperDetailsPage />} />
           <Route path="contact" element={<ContactPage />} />
           <Route path="help" element={<HelpPage />} />
