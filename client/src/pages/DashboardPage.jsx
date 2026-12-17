@@ -29,8 +29,8 @@ const DashboardPage = () => {
     } else if (user) {
       setFormData({
         name: user.name || '',
-        collegeName: user.college?.name || user.college || '',
-        courseName: user.course?.name || user.course || '',
+        collegeName: user.collegeName || '',
+        courseName: user.courseName || '',
         branch: user.branch || '',
         semester: user.semester || ''
       })
@@ -156,12 +156,18 @@ const res = await api.get(`/papers`, {
                   </div>
                   <div className="bg-gray-50 dark:bg-dark-bg p-4 rounded-xl border border-gray-100 dark:border-gray-800">
                     <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">College</div>
-                    <div className="font-medium text-gray-900 dark:text-white">{user.college?.name || 'Not Provided'}</div>
+                    <div className="font-medium text-gray-900 dark:text-white">{user.collegeName || 'Not Provided'}</div>
                   </div>
                   <div className="bg-gray-50 dark:bg-dark-bg p-4 rounded-xl border border-gray-100 dark:border-gray-800">
                     <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">Course</div>
                     <div className="font-medium text-gray-900 dark:text-white">
-                      {user.course?.name || 'Not Provided'} {user.branch ? `- ${user.branch}` : ''}
+                      {user.courseName || 'Not Provided'} {user.branch ? `- ${user.branch}` : ''}
+                    </div>
+                  </div>
+                  <div className="bg-gray-50 dark:bg-dark-bg p-4 rounded-xl border border-gray-100 dark:border-gray-800">
+                    <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">Semester</div>
+                    <div className="font-medium text-gray-900 dark:text-white">
+                      {user.semester ? `Semester ${user.semester}` : 'Not Provided'}
                     </div>
                   </div>
                 </div>

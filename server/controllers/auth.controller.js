@@ -73,21 +73,87 @@ exports.getMe = async (req, res) => {
 exports.updateDetails = async (req, res) => {
   try {
     const db = getDB();
-    const { name, branch, semester, college, course } = req.body;
+    const { name, branch, semester, collegeName, courseName } = req.body;
+
     const fields = [];
     const values = [];
 
-    if (name !== undefined) { fields.push('name = ?'); values.push(name); }
-    if (branch !== undefined) { fields.push('branch = ?'); values.push(branch || null); }
+    if (name !== undefined) {
+      fields.push('name = ?');
+      values.push(name.trim());
+    }
+
+    if (branch !== undefined) {
+      fields.push('branch = ?');
+      values.push(branch.trim() || null);
+    }
+
     if (semester !== undefined) {
       fields.push('semester = ?');
       values.push(semester === '' || semester === null ? null : Number(semester));
     }
-    if (college !== undefined) { fields.push('college = ?'); values.push(college || null); }
-    if (course !== undefined) { fields.push('course = ?'); values.push(course || null); }
+
+    if (collegeName !== undefined) {
+      const collegeValue = collegeName.trim();
+
+      if (collegeValue) {
+        const [colleges] = await db.execute(
+          'SELECT id FROM colleges WHERE LOWER(name) = LOWER(?) LIMIT 1',
+          [collegeValue]
+        );
+
+        let collegeId;
+
+        if (colleges.length) {
+          collegeId = colleges[0].id;
+        } else {
+          const [result] = await db.execute(
+            'INSERT INTO colleges (name) VALUES (?)',
+            [collegeValue]
+          );
+          collegeId = result.insertId;
+        }
+
+        fields.push('college = ?');
+        values.push(collegeId);
+      } else {
+        fields.push('college = ?');
+        values.push(null);
+      }
+    }
+
+    if (courseName !== undefined) {
+      const courseValue = courseName.trim();
+
+      if (courseValue) {
+        const [courses] = await db.execute(
+          'SELECT id FROM courses WHERE LOWER(name) = LOWER(?) LIMIT 1',
+          [courseValue]
+        );
+
+        let courseId;
+
+        if (courses.length) {
+          courseId = courses[0].id;
+        } else {
+          const [result] = await db.execute(
+            'INSERT INTO courses (name) VALUES (?)',
+            [courseValue]
+          );
+          courseId = result.insertId;
+        }
+
+        fields.push('course = ?');
+        values.push(courseId);
+      } else {
+        fields.push('course = ?');
+        values.push(null);
+      }
+    }
 
     if (fields.length) {
       values.push(req.user.id);
+
       await db.execute(
         `UPDATE users SET ${fields.join(', ')}, updatedAt = CURRENT_TIMESTAMP WHERE id = ?`,
         values
@@ -95,11 +161,25 @@ exports.updateDetails = async (req, res) => {
     }
 
     const user = await User.findById(req.user.id);
-    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
-    return res.status(200).json({ success: true, data: user });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: user
+    });
+
   } catch (err) {
     console.error('Update profile error:', err.message);
-    return res.status(500).json({ success: false, message: 'Could not update profile' });
+    return res.status(500).json({
+      success: false,
+      message: 'Could not update profile'
+    });
   }
 };
 

@@ -17,13 +17,34 @@ const User = {
   },
 
   async findById(id) {
-    const db = getDB();
-    const [rows] = await db.execute(
-      `SELECT id, name, email, role, avatar, college, course, branch, semester, isVerified, createdAt, updatedAt FROM users WHERE id = ? LIMIT 1`,
-      [id]
-    );
-    return rows[0] || null;
-  },
+  const db = getDB();
+
+  const [rows] = await db.execute(
+    `SELECT
+      u.id,
+      u.name,
+      u.email,
+      u.role,
+      u.avatar,
+      u.college,
+      cl.name AS collegeName,
+      u.course,
+      co.name AS courseName,
+      u.branch,
+      u.semester,
+      u.isVerified,
+      u.createdAt,
+      u.updatedAt
+    FROM users u
+    LEFT JOIN colleges cl ON cl.id = u.college
+    LEFT JOIN courses co ON co.id = u.course
+    WHERE u.id = ?
+    LIMIT 1`,
+    [id]
+  );
+
+  return rows[0] || null;
+},
 
   async create(data) {
     const db = getDB();

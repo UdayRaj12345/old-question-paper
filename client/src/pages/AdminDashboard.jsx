@@ -16,6 +16,7 @@ const AdminDashboard = () => {
 
   const [analytics, setAnalytics] = useState(null)
   const [pendingPapers, setPendingPapers] = useState([])
+  const [previewPDF, setPreviewPDF] = useState(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [activeTab, setActiveTab] = useState('overview')
@@ -392,17 +393,19 @@ const fetchPendingPapers = async () => {
                   </div>
                 </div>
 
-                {paper.pdfURL && (
-                  <a
-                    href={paper.pdfURL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 mt-4 text-sm font-semibold text-violet-600 hover:text-violet-700"
-                  >
-                    <FileText size={16} />
-                    View Uploaded PDF
-                  </a>
-                )}
+
+{paper.pdfURL && (
+  <button
+    onClick={() => setPreviewPDF({
+      url: paper.pdfURL,
+      title: paper.title
+    })}
+    className="inline-flex items-center gap-2 mt-4 text-sm font-semibold text-violet-600 hover:text-violet-700"
+  >
+    <FileText size={16} />
+    Preview PDF
+  </button>
+)}
               </div>
 
               <div className="flex flex-row lg:flex-col gap-3 shrink-0">
@@ -479,6 +482,44 @@ const fetchPendingPapers = async () => {
                 </div>
               </section>
             )}
+
+{previewPDF && (
+  <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div className="w-full max-w-6xl h-[90vh] bg-white dark:bg-slate-900 rounded-2xl overflow-hidden flex flex-col shadow-2xl">
+      <div className="flex items-center justify-between gap-3 p-4 border-b border-slate-200 dark:border-slate-700">
+        <div className="min-w-0">
+          <h3 className="font-bold truncate">{previewPDF.title}</h3>
+          <p className="text-xs text-slate-500">PDF Preview</p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <a
+            href={previewPDF.url}
+            download
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3 py-2 rounded-lg bg-violet-600 text-white text-sm font-semibold"
+          >
+            Download
+          </a>
+          <button
+            onClick={() => setPreviewPDF(null)}
+            className="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-sm font-semibold"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+
+      <iframe
+        src={previewPDF.url}
+        title={previewPDF.title}
+        className="w-full flex-1 bg-slate-200"
+      />
+    </div>
+  </div>
+)}
+
 
             <footer className="flex items-center justify-between text-xs text-slate-500 pt-3">
               <span>© {new Date().getFullYear()} PaperHub Admin</span>
