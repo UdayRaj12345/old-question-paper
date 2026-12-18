@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
-import { Search, Filter, Download, Star, Clock, Book } from 'lucide-react'
-import { getPapers, getUniversities, getCourses } from '../services/api'
+import { Search, Filter, Download, Eye, Star, Clock, Book } from 'lucide-react'
+import { getPapers, getUniversities, getCourses, getApiBaseUrl } from '../services/api'
 
 const displayName = (value) => (typeof value === 'object' ? value?.name : value) || 'Not specified'
 
@@ -100,6 +100,57 @@ const SearchPage = () => {
   const handleSearch = (e) => {
     e.preventDefault()
     setSearchParams({ q: query })
+  }
+
+  const handlePreview = (event, paper) => {
+    event.preventDefault()
+    event.stopPropagation()
+
+    const paperId = paper.id ?? paper._id
+    if (!paperId) return
+
+    window.open(
+      `${getApiBaseUrl()}/papers/${paperId}/preview`,
+      '_blank',
+      'noopener,noreferrer'
+    )
+  }
+
+  const handleDownload = async (event, paper) => {
+    event.preventDefault()
+    event.stopPropagation()
+
+    const paperId = paper.id ?? paper._id
+    if (!paperId) return
+
+    try {
+      const token = localStorage.getItem('token')
+      const response = await fetch(
+        `${getApiBaseUrl()}/papers/${paperId}/download`,
+        {
+          headers: {
+            Accept: 'application/pdf',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          credentials: 'include',
+        }
+      )
+
+      if (!response.ok) throw new Error('PDF download failed')
+
+      const blob = await response.blob()
+      const objectUrl = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = objectUrl
+      link.download = paper.originalFileName || `${paper.title || 'Paper'}.pdf`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(objectUrl)
+    } catch (error) {
+      console.error('PDF download failed:', error)
+      alert(error.message || 'Could not download PDF')
+    }
   }
 
   const sortedPapers = [...papers].sort((a, b) => {
@@ -236,51 +287,64 @@ const SearchPage = () => {
             </div>
           ) : (
             sortedPapers.map(paper => (
-              <Link key={paper.id} to={`/paper/${paper.id}`} className="block group">
-                <div className="bg-white dark:bg-dark-card border border-gray-200 dark:border-gray-800 rounded-2xl p-6 hover:shadow-md transition-all hover:border-primary/50 relative overflow-hidden">
-                  <div className="flex flex-col sm:flex-row justify-between gap-4">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <span className="bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 text-xs font-semibold px-2.5 py-0.5 rounded">
-                          {paper.subjectCode}
-                        </span>
-                        <span className="bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-medium px-2.5 py-0.5 rounded flex items-center gap-1">
-                          <Book className="w-3 h-3" /> {paper.examType}
-                        </span>
-                      </div>
+              <div key={paper.id} className="bg-white dark:bg-dark-card border border-gray-200 dark:border-gray-800 rounded-2xl p-6 hover:shadow-md transition-all hover:border-primary/50 relative overflow-hidden group">
+                <div className="flex flex-col sm:flex-row justify-between gap-4">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3 mb-2">
+                      <span className="bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 text-xs font-semibold px-2.5 py-0.5 rounded">
+                        {paper.subjectCode}
+                      </span>
+                      <span className="bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-medium px-2.5 py-0.5 rounded flex items-center gap-1">
+                        <Book className="w-3 h-3" /> {paper.examType}
+                      </span>
+                    </div>
+                    <Link to={`/paper/${paper.id}`} className="block">
                       <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2 group-hover:text-primary transition-colors">
                         {paper.title}
                       </h3>
                       <div className="text-sm text-gray-600 dark:text-gray-400 mb-4 line-clamp-2">
                         {paper.university} • {paper.course} • {paper.semester} Semester • {paper.academicYear}
                       </div>
-                      
-                      <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-gray-500 dark:text-gray-400">
-                        <div className="flex items-center gap-1">
-                          <Download className="w-4 h-4 text-gray-400" />
-                          {paper.downloads} Downloads
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <Star className="w-4 h-4 text-yellow-400" fill="currentColor" />
-                          {paper.rating}
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <Clock className="w-4 h-4 text-gray-400" />
-                          {new Date(paper.createdAt).toLocaleDateString()}
-                        </div>
+                    </Link>
+                    <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-gray-500 dark:text-gray-400">
+                      <div className="flex items-center gap-1">
+                        <Download className="w-4 h-4 text-gray-400" />
+                        {paper.downloads} Downloads
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Star className="w-4 h-4 text-yellow-400" fill="currentColor" />
+                        {paper.rating}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Clock className="w-4 h-4 text-gray-400" />
+                        {new Date(paper.createdAt).toLocaleDateString()}
                       </div>
                     </div>
-                    
-                    <div className="flex items-center sm:items-start justify-end sm:flex-col gap-2">
-                      <button className="bg-primary/10 text-primary hover:bg-primary hover:text-white p-3 rounded-xl transition-colors flex items-center justify-center">
-                        <Download className="w-5 h-5" />
-                      </button>
-                    </div>
+                  </div>
+                  <div className="flex flex-row items-center justify-end gap-2 sm:self-start">
+                    <button
+                      type="button"
+                      onClick={(event) => handlePreview(event, paper)}
+                      className="bg-primary/10 text-primary hover:bg-primary hover:text-white px-4 py-3 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm font-semibold"
+                    >
+                      <Eye className="w-5 h-5" />
+                      <span>Preview</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(event) => handleDownload(event, paper)}
+                      className="bg-primary text-white hover:bg-primary-hover px-4 py-3 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm font-semibold"
+                    >
+                      <Download className="w-5 h-5" />
+                      <span>Download</span>
+                    </button>
                   </div>
                 </div>
-              </Link>
+              </div>
             ))
           )}
+
+
         </div>
       </div>
     </div>

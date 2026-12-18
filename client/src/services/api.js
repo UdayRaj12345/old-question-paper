@@ -21,7 +21,7 @@ export const getApiBaseUrl = () => {
   const configuredUrl = import.meta.env.VITE_API_URL?.trim()
   if (configuredUrl) return configuredUrl.replace(/\/$/, '')
   if (import.meta.env.DEV) return '/api'
-  return 'https://paperhub-r8p4.onrender.com/api'
+  return 'https://paperhub-api-lzjq.onrender.com/api'
 }
 
 const api = axios.create({
