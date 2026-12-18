@@ -44,7 +44,7 @@ const sendTokenResponse = (user, statusCode, res) => {
 
 exports.register = async (req, res) => {
   try {
-    const { name, email, password, role, college, course, branch, semester } = req.body;
+    const { name, email, password, college, course, branch, semester } = req.body;
 
     if (!name || !email || !password) {
       return res.status(400).json({ success: false, message: 'Name, email and password are required' });
@@ -54,8 +54,8 @@ exports.register = async (req, res) => {
       return res.status(400).json({ success: false, message: 'User already exists' });
     }
 
-    // Public registration always creates a Student account pending email verification.
     const normalizedEmail = email.trim().toLowerCase();
+
     const user = await User.create({
       name: name.trim(),
       email: normalizedEmail,
@@ -67,36 +67,8 @@ exports.register = async (req, res) => {
       semester
     });
 
-    const otp = createOtp();
-    const db = getDB();
-    const otpHash = hashOtp(otp, user.id, normalizedEmail);
-
-    await db.execute(
-      `UPDATE users
-       SET emailVerificationOtpHash = ?,
-           emailVerificationOtpExpiresAt = DATE_ADD(NOW(), INTERVAL ? MINUTE),
-           emailVerificationLastSentAt = NOW(),
-           emailVerificationAttempts = 0
-       WHERE id = ?`,
-      [otpHash, OTP_EXPIRY_MINUTES, user.id]
-    );
-
-    try {
-      await sendVerificationOtp(user, otp);
-    } catch (emailError) {
-      console.error('Verification email error:', emailError.message);
-      return res.status(201).json({
-        success: true,
-        verificationPending: true,
-        message: 'Account created, but verification email could not be sent. Please use resend verification.'
-      });
-    }
-
-    return res.status(201).json({
-      success: true,
-      verificationPending: true,
-      message: 'Account created. Please check your email for the verification code.'
-    });
+    const { password: ignored, ...safeUser } = user;
+    return sendTokenResponse(safeUser, 201, res);
   } catch (err) {
     console.error('Register error:', err.message);
     return res.status(err.code === 'ER_DUP_ENTRY' ? 400 : 500).json({
@@ -117,15 +89,7 @@ exports.login = async (req, res) => {
     if (!user || !user.password || !(await User.matchPassword(password, user.password))) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
-
-    if (!user.isVerified && user.emailVerificationOtpHash) {
-      return res.status(403).json({
-        success: false,
-        message: 'Please verify your email before logging in.'
-      });
-    }
-
-    if (user.isBlocked) {
+if (user.isBlocked) {
       return res.status(403).json({
         success: false,
         message: 'Your account has been blocked. Please contact support.'

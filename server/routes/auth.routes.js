@@ -2,8 +2,6 @@ const express = require('express');
 const {
   register,
   login,
-  verifyEmail,
-  resendVerification,
   getMe,
   updateDetails,
   logout,
@@ -19,8 +17,6 @@ const router = express.Router();
 
 router.post('/register', registerValidator, validateRequest, register);
 router.post('/login', loginValidator, validateRequest, login);
-router.post('/verify-email', verifyEmail);
-router.post('/resend-verification', resendVerification);
 router.post('/logout', protect, logout);
 router.get('/profile', protect, getMe);
 router.put('/profile', protect, updateDetails);
