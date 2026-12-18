@@ -139,6 +139,59 @@ exports.downloadPaper = async (req, res, next) => {
   }
 };
 
+// @desc    Preview paper PDF without increasing download count
+exports.previewPaper = async (req, res) => {
+  try {
+    const paper = await Paper.findById(req.params.id);
+
+    if (!paper) {
+      return res.status(404).json({
+        success: false,
+        message: `No paper found with id ${req.params.id}`
+      });
+    }
+
+    if (!paper.pdfURL) {
+      return res.status(404).json({
+        success: false,
+        message: 'PDF file is not available'
+      });
+    }
+
+    const response = await fetch(paper.pdfURL, {
+      headers: { Accept: 'application/pdf,application/octet-stream' }
+    });
+
+    if (!response.ok) {
+      throw new Error(`PDF preview failed with status ${response.status}`);
+    }
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${sanitizeFileName(paper.originalFileName || `${paper.title || 'paper'}.pdf`)}"`
+    );
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+
+    if (response.body) {
+      Readable.fromWeb(response.body).pipe(res);
+      return;
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: 'No PDF stream returned from storage'
+    });
+  } catch (err) {
+    console.error('PDF preview failed:', err);
+    return res.status(500).json({
+      success: false,
+      message: err.message || 'Failed to preview PDF'
+    });
+  }
+};
+
 // @desc    Upload new paper
 exports.createPaper = async (req, res, next) => {
   try {

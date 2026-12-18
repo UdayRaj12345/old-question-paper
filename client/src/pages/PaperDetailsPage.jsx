@@ -82,7 +82,7 @@ const handlePreview = async () => {
   try {
     const token = localStorage.getItem('token')
     const response = await fetch(
-      `${getApiBaseUrl()}/papers/${paperId}/download`,
+      `${getApiBaseUrl()}/papers/${paperId}/preview`,
       {
         method: 'GET',
         headers: {
@@ -287,29 +287,13 @@ const response = await fetch(downloadUrl, {
               ))}
             </div>
 
-            {/* Real PDF Viewer */}
-            <div className="border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden bg-gray-50 dark:bg-[#2a2a2a] h-[800px] flex flex-col">
-              <div className="bg-gray-100 dark:bg-gray-800 px-4 py-2 flex justify-between items-center border-b border-gray-200 dark:border-gray-700">
-                <span className="text-sm font-medium text-gray-600 dark:text-gray-300">{paper.title}.pdf</span>
-                <div className="flex gap-2">
-                  <a href={paper.pdfURL} target="_blank" rel="noreferrer" className="px-3 py-1 bg-white dark:bg-gray-700 text-xs rounded border border-gray-300 dark:border-gray-600 shadow-sm font-medium hover:bg-gray-50 transition-colors">
-                    Open in New Tab
-                  </a>
-                </div>
-              </div>
-              <div className="flex-1 w-full h-full">
-                {paper.pdfURL ? (
-                  <iframe 
-                    src={`${paper.pdfURL}#view=FitH`} 
-                    title={paper.title} 
-                    width="100%" 
-                    height="100%" 
-                    className="border-0 w-full h-full"
-                  />
-                ) : (
-                  <div className="flex items-center justify-center h-full text-gray-500">PDF not available</div>
-                )}
-              </div>
+            <div className="mb-2">
+              <button
+                onClick={handlePreview}
+                className="w-full sm:w-auto border-2 border-primary text-primary hover:bg-primary hover:text-white font-bold px-6 py-3 rounded-xl transition-all flex items-center justify-center gap-2"
+              >
+                <Eye className="h-5 w-5" /> Preview PDF
+              </button>
             </div>
           </div>
 
@@ -362,12 +346,7 @@ const response = await fetch(downloadUrl, {
         {/* Right Column: Meta info & CTA */}
         <div className="lg:w-1/3">
           <div className="bg-white dark:bg-dark-card border border-gray-200 dark:border-gray-800 rounded-3xl p-6 sticky top-24">
-<button
-  onClick={handlePreview}
-  className="w-full border-2 border-primary text-primary hover:bg-primary hover:text-white font-bold py-3 rounded-xl transition-all flex items-center justify-center gap-2 mb-3"
->
-  <Eye className="h-5 w-5" /> Preview PDF
-</button>
+
             <button 
               onClick={handleDownload}
               className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-4 rounded-xl transition-all shadow-lg shadow-primary/20 flex items-center justify-center gap-2 mb-6"

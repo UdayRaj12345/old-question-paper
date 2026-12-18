@@ -5,6 +5,7 @@ const {
   getPapers,
   getPaper,
   downloadPaper,
+  previewPaper,
   createPaper,
   updatePaper,
   deletePaper,
@@ -24,6 +25,7 @@ router.get('/recent', getRecentPapers);
 router.get('/popular', getPopularPapers);
 
 router.get('/:id/download', downloadPaper);
+router.get('/:id/preview', previewPaper);
 router.get('/:id', getPaper);
 
 router.post('/', protect, upload.single('file'), createPaper);
