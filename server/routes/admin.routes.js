@@ -3,7 +3,10 @@ const {
   getAnalytics,
   updatePaperStatus,
   getPendingPapers,
-  deletePaper
+  deletePaper,
+  getUsers,
+  updateUserBlockStatus,
+  promoteUserToAdmin
 } = require('../controllers/admin.controller');
 const { protect, authorize } = require('../middleware/auth.middleware');
 
@@ -17,5 +20,8 @@ router.get('/analytics', getAnalytics);
 router.get('/papers/pending', getPendingPapers);
 router.put('/papers/:id/status', updatePaperStatus);
 router.delete('/papers/:id', deletePaper);
+router.get('/users', getUsers);
+router.put('/users/:id/block', updateUserBlockStatus);
+router.put('/users/:id/promote', promoteUserToAdmin);
 
 module.exports = router;

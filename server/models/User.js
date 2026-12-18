@@ -7,7 +7,7 @@ const User = {
     const db = getDB();
     const columns = includePassword
       ? '*'
-      : 'id, name, email, role, avatar, college, course, branch, semester, isVerified, createdAt, updatedAt';
+      : 'id, name, email, role, avatar, college, course, branch, semester, isVerified, isBlocked, createdAt, updatedAt';
 
     const [rows] = await db.execute(
       `SELECT ${columns} FROM users WHERE email = ? LIMIT 1`,
@@ -33,6 +33,7 @@ const User = {
       u.branch,
       u.semester,
       u.isVerified,
+      u.isBlocked,
       u.createdAt,
       u.updatedAt
     FROM users u

@@ -16,6 +16,9 @@ const AdminDashboard = () => {
 
   const [analytics, setAnalytics] = useState(null)
   const [pendingPapers, setPendingPapers] = useState([])
+  const [users, setUsers] = useState([])
+  const [isOwner, setIsOwner] = useState(false)
+  const [userSearch, setUserSearch] = useState('')
   const [previewPDF, setPreviewPDF] = useState(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -45,10 +48,53 @@ const fetchPendingPapers = async () => {
   }
 }
 
+const fetchUsers = async () => {
+  try {
+    const res = await api.get('/admin/users')
+    setUsers(res.data.data || [])
+    setIsOwner(Boolean(res.data.isOwner))
+  } catch (err) {
+    toast.error(err.response?.data?.message || 'Unable to load users')
+  }
+}
+
+const updateUserBlock = async (id, isBlocked) => {
+  const action = isBlocked ? 'unblock' : 'block'
+  if (!window.confirm(`Are you sure you want to ${action} this user?`)) return
+
+  try {
+    await api.put(`/admin/users/${id}/block`, { isBlocked: !isBlocked })
+    toast.success(isBlocked ? 'User unblocked successfully' : 'User blocked successfully')
+    await fetchUsers()
+    await fetchAnalytics()
+  } catch (err) {
+    toast.error(err.response?.data?.message || 'Unable to update user')
+  }
+}
+
+const promoteUser = async (id, name) => {
+  if (!window.confirm(`Promote ${name} to Admin? This gives them admin access.`)) return
+
+  try {
+    await api.put(`/admin/users/${id}/promote`)
+    toast.success(`${name} is now an Admin`)
+    await fetchUsers()
+    await fetchAnalytics()
+  } catch (err) {
+    toast.error(err.response?.data?.message || 'Unable to promote user')
+  }
+}
+
  useEffect(() => {
   fetchAnalytics()
   fetchPendingPapers()
 }, [])
+
+useEffect(() => {
+  if (activeTab === 'users') {
+    fetchUsers()
+  }
+}, [activeTab])
 
   const updatePaperStatus = async (id, status) => {
     try {
@@ -113,6 +159,7 @@ const fetchPendingPapers = async () => {
 
   const navItems = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'users', label: 'Users Management', icon: Users },
   { id: 'pending', label: 'Pending Approvals', icon: Clock },
   { id: 'papers', label: 'Top Papers', icon: FileText }
 ]
@@ -218,7 +265,9 @@ const fetchPendingPapers = async () => {
   ? 'Dashboard Overview'
   : activeTab === 'pending'
     ? 'Pending Approvals'
-    : 'Top Papers'}
+    : activeTab === 'users'
+      ? 'Users Management'
+      : 'Top Papers'}
                   </h2>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1">Manage your PaperHub platform</p>
                 </div>
@@ -411,7 +460,8 @@ const fetchPendingPapers = async () => {
 {paper.pdfURL && (
   <button
     onClick={() => setPreviewPDF({
-      url: paper.pdfURL,
+      url: `${api.defaults.baseURL}/papers/${paper.id}/preview`,
+      downloadUrl: `${api.defaults.baseURL}/papers/${paper.id}/download`,
       title: paper.title
     })}
     className="inline-flex items-center gap-2 mt-4 text-sm font-semibold text-violet-600 hover:text-violet-700"
@@ -454,6 +504,140 @@ const fetchPendingPapers = async () => {
   </section>
 )}
 
+
+            {activeTab === 'users' && (
+              <section className="space-y-5">
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                      <h3 className="text-lg font-bold">Registered Users</h3>
+                      <p className="text-sm text-slate-500 mt-1">
+                        View account details and manage user access
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="px-4 py-2 rounded-xl bg-violet-50 dark:bg-violet-500/10 text-violet-600 font-bold text-sm">
+                        {users.length} Users
+                      </span>
+                      <button
+                        onClick={fetchUsers}
+                        className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold"
+                      >
+                        Refresh
+                      </button>
+                    </div>
+                  </div>
+                  <div className="relative mt-5">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
+                    <input
+                      value={userSearch}
+                      onChange={e => setUserSearch(e.target.value)}
+                      placeholder="Search by name, email or user ID..."
+                      className="w-full sm:max-w-md pl-10 pr-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 outline-none text-sm"
+                    />
+                  </div>
+                </div>
+
+                {users.filter(person =>
+                  `${person.id} ${person.name || ''} ${person.email || ''} ${person.role || ''}`
+                    .toLowerCase().includes(userSearch.toLowerCase())
+                ).length === 0 ? (
+                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center text-slate-500">
+                    No users found.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-4">
+                    {users.filter(person =>
+                      `${person.id} ${person.name || ''} ${person.email || ''} ${person.role || ''}`
+                        .toLowerCase().includes(userSearch.toLowerCase())
+                    ).map(person => (
+                      <article key={person.id} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6">
+                        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-3">
+                              {person.avatar ? (
+                                <img src={person.avatar} alt="" className="w-12 h-12 rounded-full object-cover" />
+                              ) : (
+                                <div className="w-12 h-12 rounded-full bg-violet-100 dark:bg-violet-500/20 text-violet-600 flex items-center justify-center text-lg font-bold">
+                                  {person.name?.charAt(0)?.toUpperCase() || 'U'}
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <h4 className="font-bold text-base truncate">{person.name || 'Unnamed User'}</h4>
+                                <p className="text-sm text-slate-500 break-all">{person.email}</p>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap gap-2 mt-4">
+                              <span className="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-semibold">
+                                User ID: #{person.id}
+                              </span>
+                              <span className="px-3 py-1 rounded-full bg-violet-50 dark:bg-violet-500/10 text-violet-600 text-xs font-semibold">
+                                {person.role}
+                              </span>
+                              <span className={`px-3 py-1 rounded-full text-xs font-semibold ${person.isBlocked ? 'bg-red-50 dark:bg-red-500/10 text-red-600' : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600'}`}>
+                                {person.isBlocked ? 'Blocked' : 'Active'}
+                              </span>
+                              <span className={`px-3 py-1 rounded-full text-xs font-semibold ${person.isVerified ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600' : 'bg-amber-50 dark:bg-amber-500/10 text-amber-600'}`}>
+                                {person.isVerified ? 'Verified' : 'Not verified'}
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4 mt-5 text-sm">
+                              <div>
+                                <p className="text-xs text-slate-500">College</p>
+                                <p className="font-semibold mt-1">{person.collegeName || '—'}</p>
+                              </div>
+                              <div>
+                                <p className="text-xs text-slate-500">Course</p>
+                                <p className="font-semibold mt-1">{person.courseName || '—'}</p>
+                              </div>
+                              <div>
+                                <p className="text-xs text-slate-500">Branch</p>
+                                <p className="font-semibold mt-1">{person.branch || '—'}</p>
+                              </div>
+                              <div>
+                                <p className="text-xs text-slate-500">Semester</p>
+                                <p className="font-semibold mt-1">{person.semester || '—'}</p>
+                              </div>
+                              <div>
+                                <p className="text-xs text-slate-500">Uploaded Papers</p>
+                                <p className="font-semibold mt-1">{Number(person.uploadedPapers || 0)}</p>
+                              </div>
+                              <div>
+                                <p className="text-xs text-slate-500">Joined</p>
+                                <p className="font-semibold mt-1">
+                                  {person.createdAt ? new Date(person.createdAt).toLocaleDateString() : '—'}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-row flex-wrap lg:flex-col gap-2 shrink-0">
+                            {person.role !== 'Admin' && (
+                              <button
+                                onClick={() => updateUserBlock(person.id, Boolean(person.isBlocked))}
+                                className={`px-4 py-2.5 rounded-xl text-sm font-bold ${person.isBlocked ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-red-50 dark:bg-red-500/10 hover:bg-red-100 text-red-600'}`}
+                              >
+                                {person.isBlocked ? 'Unblock User' : 'Block User'}
+                              </button>
+                            )}
+                            {isOwner && person.role !== 'Admin' && !person.isBlocked && (
+                              <button
+                                onClick={() => promoteUser(person.id, person.name)}
+                                className="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold"
+                              >
+                                Promote to Admin
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
 
             {activeTab === 'papers' && (
               <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
@@ -527,7 +711,7 @@ const fetchPendingPapers = async () => {
 
         <div className="flex items-center gap-2 shrink-0">
           <a
-            href={previewPDF.url}
+            href={previewPDF.downloadUrl}
             download
             target="_blank"
             rel="noopener noreferrer"
