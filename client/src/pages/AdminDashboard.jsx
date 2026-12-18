@@ -20,11 +20,65 @@ const AdminDashboard = () => {
   const [isOwner, setIsOwner] = useState(false)
   const [userSearch, setUserSearch] = useState('')
   const [previewPDF, setPreviewPDF] = useState(null)
+  const [previewBlobUrl, setPreviewBlobUrl] = useState(null)
+  const [previewLoading, setPreviewLoading] = useState(false)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [activeTab, setActiveTab] = useState('overview')
   const [search, setSearch] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
+
+  useEffect(() => {
+    if (!previewPDF) {
+      setPreviewBlobUrl(null)
+      return
+    }
+
+    let cancelled = false
+    let objectUrl = null
+    setPreviewLoading(true)
+    setPreviewBlobUrl(null)
+
+    api.get(`/papers/${previewPDF.id}/preview`, { responseType: 'blob' })
+      .then(({ data }) => {
+        objectUrl = URL.createObjectURL(data)
+        if (cancelled) URL.revokeObjectURL(objectUrl)
+        else setPreviewBlobUrl(objectUrl)
+      })
+      .catch(() => {
+        if (!cancelled) {
+          toast.error('Unable to load PDF preview. Please check your access and try again.')
+          setPreviewPDF(null)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPreviewLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [previewPDF])
+
+  const downloadPreviewPDF = async () => {
+    if (!previewPDF) return
+    let objectUrl
+    try {
+      const { data } = await api.get(`/papers/${previewPDF.id}/download`, { responseType: 'blob' })
+      objectUrl = URL.createObjectURL(data)
+      const link = document.createElement('a')
+      link.href = objectUrl
+      link.download = previewPDF.fileName || 'paper.pdf'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+    } catch (err) {
+      toast.error('Unable to download PDF')
+    } finally {
+      if (objectUrl) setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+    }
+  }
 
   const fetchAnalytics = async () => {
     try {
@@ -457,22 +511,24 @@ useEffect(() => {
                 </div>
 
 
-{paper.pdfURL && (
-  <button
-    onClick={() => setPreviewPDF({
-      url: `${api.defaults.baseURL}/papers/${paper.id}/preview`,
-      downloadUrl: `${api.defaults.baseURL}/papers/${paper.id}/download`,
-      title: paper.title
-    })}
-    className="inline-flex items-center gap-2 mt-4 text-sm font-semibold text-violet-600 hover:text-violet-700"
-  >
-    <FileText size={16} />
-    Preview PDF
-  </button>
-)}
+
               </div>
 
               <div className="flex flex-row lg:flex-col gap-3 shrink-0">
+                {paper.originalFileName && (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewPDF({
+                      id: paper.id,
+                      title: paper.title,
+                      fileName: paper.originalFileName
+                    })}
+                    className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold transition-colors"
+                  >
+                    <FileText size={17} />
+                    Preview
+                  </button>
+                )}
                 <button
                   onClick={() => updatePaperStatus(paper.id, 'Approved')}
                   className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition-colors"
@@ -710,15 +766,13 @@ useEffect(() => {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <a
-            href={previewPDF.downloadUrl}
-            download
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            onClick={downloadPreviewPDF}
             className="px-3 py-2 rounded-lg bg-violet-600 text-white text-sm font-semibold"
           >
             Download
-          </a>
+          </button>
           <button
             onClick={() => setPreviewPDF(null)}
             className="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-sm font-semibold"
@@ -728,11 +782,16 @@ useEffect(() => {
         </div>
       </div>
 
-      <iframe
-        src={previewPDF.url}
-        title={previewPDF.title}
-        className="w-full flex-1 bg-slate-200"
-      />
+      {previewLoading && (
+        <div className="flex-1 flex items-center justify-center text-slate-500">Loading PDF preview...</div>
+      )}
+      {previewBlobUrl && (
+        <iframe
+          src={previewBlobUrl}
+          title={previewPDF.title}
+          className="w-full flex-1 bg-slate-200"
+        />
+      )}
     </div>
   </div>
 )}
