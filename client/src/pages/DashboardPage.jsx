@@ -211,7 +211,7 @@ const res = await api.get(`/papers`, {
                           name="collegeName"
                           value={formData.collegeName}
                           onChange={handleChange}
-                          placeholder="e.g. BBD University"
+                          placeholder="e.g. ERA University"
                           className="w-full pl-10 pr-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary text-gray-900 dark:text-white"
                         />
                       </div>
@@ -225,7 +225,7 @@ const res = await api.get(`/papers`, {
                           name="courseName"
                           value={formData.courseName}
                           onChange={handleChange}
-                          placeholder="e.g. B.Tech"
+                          placeholder="e.g. BCA"
                           className="w-full pl-10 pr-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary text-gray-900 dark:text-white"
                         />
                       </div>
