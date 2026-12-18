@@ -36,12 +36,20 @@ export const AuthProvider = ({ children }) => {
   }
 
   const register = async (formData) => {
-    const res = await api.post('/auth/register', formData)
+    return await api.post('/auth/register', formData)
+  }
+
+  const verifyEmail = async (email, otp) => {
+    const res = await api.post('/auth/verify-email', { email, otp })
     if (res.data?.token) {
       setStoredToken(res.data.token, true)
     }
     setUser(res.data.data)
     return res
+  }
+
+  const resendVerification = async (email) => {
+    return await api.post('/auth/resend-verification', { email })
   }
 
   const updateProfile = async (formData) => {
@@ -61,7 +69,7 @@ export const AuthProvider = ({ children }) => {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, register, updateProfile, checkAuth }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, register, verifyEmail, resendVerification, updateProfile, checkAuth }}>
       {children}
     </AuthContext.Provider>
   )

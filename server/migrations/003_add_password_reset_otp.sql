@@ -1,0 +1,5 @@
+ALTER TABLE users
+ADD COLUMN passwordResetOtpHash VARCHAR(255) NULL,
+ADD COLUMN passwordResetOtpExpiresAt DATETIME NULL,
+ADD COLUMN passwordResetLastSentAt DATETIME NULL,
+ADD COLUMN passwordResetAttempts INT NOT NULL DEFAULT 0;
