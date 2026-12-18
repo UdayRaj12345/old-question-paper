@@ -10,6 +10,9 @@ const rateLimit = require('express-rate-limit');
 
 const app = express();
 
+// Trust the single reverse proxy used by Render
+app.set('trust proxy', 1);
+
 // Security
 app.use(helmet());
 
