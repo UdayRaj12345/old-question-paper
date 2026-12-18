@@ -2,7 +2,8 @@ const express = require('express');
 const {
   getAnalytics,
   updatePaperStatus,
-  getPendingPapers
+  getPendingPapers,
+  deletePaper
 } = require('../controllers/admin.controller');
 const { protect, authorize } = require('../middleware/auth.middleware');
 
@@ -15,5 +16,6 @@ router.use(authorize('Admin'));
 router.get('/analytics', getAnalytics);
 router.get('/papers/pending', getPendingPapers);
 router.put('/papers/:id/status', updatePaperStatus);
+router.delete('/papers/:id', deletePaper);
 
 module.exports = router;

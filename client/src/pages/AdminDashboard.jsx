@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import {
   LayoutDashboard, FileText, Users, Download, TrendingUp,
   ShieldCheck, CheckCircle, XCircle, LogOut, RefreshCw,
-  Search, Menu, X, BarChart3, Clock
+  Search, Menu, X, BarChart3, Clock, Trash2
 } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
 import { useNavigate } from 'react-router-dom'
@@ -58,6 +58,20 @@ const fetchPendingPapers = async () => {
       fetchPendingPapers()
     } catch (err) {
       toast.error(err.response?.data?.message || 'Action failed')
+    }
+  }
+
+  const deletePaper = async (id, title) => {
+    const confirmed = window.confirm(`Are you sure you want to permanently delete "${title}"? This action cannot be undone.`)
+    if (!confirmed) return
+
+    try {
+      await api.delete(`/admin/papers/${id}`)
+      toast.success('Paper deleted successfully')
+      await fetchAnalytics()
+      await fetchPendingPapers()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Unable to delete paper')
     }
   }
 
@@ -423,6 +437,14 @@ const fetchPendingPapers = async () => {
                   <XCircle size={17} />
                   Reject
                 </button>
+                <button
+                  type="button"
+                  onClick={() => deletePaper(paper.id, paper.title)}
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold transition-colors"
+                >
+                  <Trash2 size={17} />
+                  Delete
+                </button>
               </div>
             </div>
           </div>
@@ -461,6 +483,7 @@ const fetchPendingPapers = async () => {
                         <th className="p-4 font-semibold">Downloads</th>
                         <th className="p-4 font-semibold">Views</th>
                         <th className="p-4 font-semibold">Status</th>
+                        <th className="p-4 font-semibold">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -472,10 +495,20 @@ const fetchPendingPapers = async () => {
                           <td className="p-4">
                             <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-500/10 px-3 py-1.5 rounded-full">Approved</span>
                           </td>
+                          <td className="p-4">
+                            <button
+                              type="button"
+                              onClick={() => deletePaper(paper.id, paper.title)}
+                              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 dark:bg-red-500/10 text-red-600 hover:bg-red-100 dark:hover:bg-red-500/20 font-semibold transition-colors"
+                            >
+                              <Trash2 size={16} />
+                              Delete
+                            </button>
+                          </td>
                         </tr>
                       ))}
                       {filteredPapers.length === 0 && (
-                        <tr><td colSpan="4" className="p-10 text-center text-slate-500">No papers found.</td></tr>
+                        <tr><td colSpan="5" className="p-10 text-center text-slate-500">No papers found.</td></tr>
                       )}
                     </tbody>
                   </table>
