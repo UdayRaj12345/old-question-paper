@@ -19,6 +19,7 @@ const RegisterPage = () => {
   const [error, setError] = useState(null)
   const [success, setSuccess] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [resending, setResending] = useState(false)
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value })
@@ -65,7 +66,7 @@ const RegisterPage = () => {
   }
 
   const handleResend = async () => {
-    setLoading(true)
+    setResending(true)
     setError(null)
     setSuccess(null)
 
@@ -75,7 +76,7 @@ const RegisterPage = () => {
     } catch (err) {
       setError(err.response?.data?.message || 'Could not resend verification code.')
     } finally {
-      setLoading(false)
+      setResending(false)
     }
   }
 
@@ -154,10 +155,10 @@ const RegisterPage = () => {
               <button
                 type="button"
                 onClick={handleResend}
-                disabled={loading}
+                disabled={loading || resending}
                 className="w-full py-2 text-primary hover:underline font-medium disabled:opacity-50"
               >
-                Resend verification code
+                {resending ? 'Sending...' : 'Resend verification code'}
               </button>
             </form>
           ) : (
